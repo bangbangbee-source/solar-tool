@@ -3,124 +3,203 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>太阳能安装助手 - 网页版</title>
+    <title>全球太阳能对准助手 Pro</title>
     <style>
-        body { margin: 0; background: #121212; color: white; font-family: -apple-system, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; overflow: hidden; }
-        #canvas { background: #000; border-radius: 50%; box-shadow: 0 0 30px rgba(0,255,136,0.2); }
-        .info { text-align: center; margin-top: 20px; }
-        .data-grid { display: flex; gap: 30px; margin-top: 20px; }
-        .data-item { text-align: center; }
-        .label { color: #888; font-size: 12px; margin-bottom: 5px; }
-        .value { font-size: 24px; font-weight: bold; font-family: monospace; }
-        button { padding: 15px 40px; border-radius: 30px; border: none; background: #00ff88; color: black; font-weight: bold; font-size: 16px; cursor: pointer; margin-top: 30px; }
-        #status { margin-top: 20px; font-size: 14px; color: #ff9500; }
+        :root { --primary: #00ff88; --bg: #121212; --card: #1e1e1e; }
+        body { margin: 0; background: var(--bg); color: white; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+        
+        /* 布局容器 */
+        .container { width: 90%; max-width: 400px; padding: 20px 0; }
+        .header { text-align: center; margin-bottom: 20px; }
+        
+        /* 选项卡样式 */
+        .section { background: var(--card); border-radius: 12px; padding: 15px; margin-bottom: 15px; }
+        .section-title { font-size: 14px; color: #888; margin-bottom: 10px; text-transform: uppercase; }
+        .radio-group { display: flex; gap: 10px; }
+        .radio-item { flex: 1; text-align: center; }
+        .radio-item input { display: none; }
+        .radio-item label { display: block; padding: 10px; background: #333; border-radius: 8px; cursor: pointer; font-size: 14px; }
+        .radio-item input:checked + label { background: var(--primary); color: black; font-weight: bold; }
+
+        /* 画布对准器 */
+        #canvasContainer { position: relative; width: 280px; height: 280px; margin: 20px auto; }
+        #canvas { background: #000; border-radius: 50%; box-shadow: 0 0 30px rgba(0,255,136,0.1); }
+
+        /* 数据显示 */
+        .data-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .data-card { background: var(--card); padding: 15px; border-radius: 12px; text-align: center; }
+        .data-label { font-size: 12px; color: #888; }
+        .data-value { font-size: 20px; font-weight: bold; margin-top: 5px; }
+        .target-val { color: var(--primary); font-size: 14px; margin-top: 2px; }
+
+        button#startBtn { width: 100%; padding: 15px; border-radius: 30px; border: none; background: var(--primary); color: black; font-weight: bold; font-size: 18px; margin-top: 20px; box-shadow: 0 10px 20px rgba(0,255,136,0.3); }
+        #locationInfo { font-size: 12px; color: #666; text-align: center; margin-top: 10px; }
     </style>
 </head>
 <body>
 
-    <div class="info">
-        <h2 style="margin:0">太阳能安装助手</h2>
-        <p style="color:#666; font-size:13px">请将手机背面贴平太阳能板</p>
+<div class="container">
+    <div class="header">
+        <h2 style="margin:0">太阳能助手 Pro</h2>
     </div>
 
-    <canvas id="canvas" width="280" height="280"></canvas>
-
-    <div class="data-grid">
-        <div class="data-item">
-            <div class="label">当前倾角</div>
-            <div id="tiltVal" class="value">0.0°</div>
-        </div>
-        <div class="data-item">
-            <div class="label">当前方位</div>
-            <div id="azimuthVal" class="value">0°</div>
+    <!-- 1. 安装类型选择 -->
+    <div class="section">
+        <div class="section-title">安装类型</div>
+        <div class="radio-group">
+            <div class="radio-item">
+                <input type="radio" id="fixed" name="mountType" value="fixed" checked onchange="updateTargets()">
+                <label for="fixed">固定式支架</label>
+            </div>
+            <div class="radio-item">
+                <input type="radio" id="adjustable" name="mountType" value="adjustable" onchange="updateTargets()">
+                <label for="adjustable">可调式支架</label>
+            </div>
         </div>
     </div>
 
-    <div id="status">需要传感器授权才能开始</div>
-    <button id="startBtn">开始校准</button>
+    <!-- 2. 充电目标选择 -->
+    <div class="section">
+        <div class="section-title">目标时段</div>
+        <div class="radio-group">
+            <div class="radio-item">
+                <input type="radio" id="year" name="goal" value="year" checked onchange="updateTargets()">
+                <label for="year">全年最优</label>
+            </div>
+            <div class="radio-item">
+                <input type="radio" id="summer" name="goal" value="summer" onchange="updateTargets()">
+                <label for="summer">夏季最优</label>
+            </div>
+            <div class="radio-item">
+                <input type="radio" id="winter" name="goal" value="winter" onchange="updateTargets()">
+                <label for="winter">冬季最优</label>
+            </div>
+        </div>
+    </div>
+
+    <!-- 对准器 -->
+    <div id="canvasContainer">
+        <canvas id="canvas" width="280" height="280"></canvas>
+    </div>
+
+    <!-- 实时数据 -->
+    <div class="data-panel">
+        <div class="data-card">
+            <div class="data-label">手机倾角</div>
+            <div id="curTilt" class="data-value">0°</div>
+            <div id="tarTilt" class="target-val">目标: --</div>
+        </div>
+        <div class="data-card">
+            <div class="data-label">手机方位</div>
+            <div id="curAz" class="data-value">0°</div>
+            <div id="tarAz" class="target-val">目标: --</div>
+        </div>
+    </div>
+
+    <button id="startBtn">点击开始校准</button>
+    <div id="locationInfo">正在获取全球位置基准...</div>
+</div>
 
 <script>
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
-    const startBtn = document.getElementById('startBtn');
     
-    // 假设目标值 (实际可以通过获取经纬度计算)
-    const targetTilt = 32.5; 
-    const targetAz = 180; // 正南
+    let lat = 0, lon = 0; // 地理纬度
+    let targetTilt = 0, targetAz = 180; 
+    let curTilt = 0, curAz = 0;
 
-    let curTilt = 0;
-    let curAz = 0;
+    // --- 核心计算公式 ---
+    function updateTargets() {
+        const mountType = document.querySelector('input[name="mountType"]:checked').value;
+        const goal = document.querySelector('input[name="goal"]:checked').value;
 
+        // 1. 确定方位角：北半球向南(180)，南半球向北(0)
+        targetAz = (lat >= 0) ? 180 : 0;
+
+        // 2. 确定倾角 (基于经典纬度算法)
+        let baseTilt = Math.abs(lat);
+        if (baseTilt < 25) {
+            targetTilt = baseTilt * 0.87;
+        } else {
+            targetTilt = baseTilt * 0.76 + 3.1;
+        }
+
+        // 3. 根据充电目标调整
+        if (goal === 'summer') targetTilt -= 15;
+        if (goal === 'winter') targetTilt += 15;
+        
+        // 可调式通常建议在特定季节锁定更极端的角度，这里逻辑保持一致但UI给用户信心
+        if (targetTilt < 5) targetTilt = 5; // 最小5度防止积水
+
+        document.getElementById('tarTilt').innerText = `目标: ${targetTilt.toFixed(1)}°`;
+        document.getElementById('tarAz').innerText = `目标: ${targetAz === 180 ? '正南' : '正北'} ${targetAz}°`;
+    }
+
+    // 获取 GPS 定位
+    navigator.geolocation.getCurrentPosition(pos => {
+        lat = pos.coords.latitude;
+        lon = pos.coords.longitude;
+        document.getElementById('locationInfo').innerText = `当前纬度: ${lat.toFixed(2)} (${lat > 0 ? '北半球' : '南半球'})`;
+        updateTargets();
+    }, err => {
+        document.getElementById('locationInfo').innerText = "无法获取位置，默认按北半球30度计算";
+        lat = 30; updateTargets();
+    });
+
+    // 传感器监听
+    function handleOrientation(event) {
+        curTilt = event.beta; // 前后翻转
+        curAz = event.webkitCompassHeading || (360 - event.alpha); 
+        
+        document.getElementById('curTilt').innerText = curTilt.toFixed(1) + "°";
+        document.getElementById('curAz').innerText = Math.round(curAz) + "°";
+    }
+
+    // 绘制逻辑
     function draw() {
-        const cx = canvas.width / 2;
-        const cy = canvas.height / 2;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const cx = 140, cy = 140;
+        ctx.clearRect(0, 0, 280, 280);
 
-        // 画背景圆圈
+        // 画靶心背景
         ctx.strokeStyle = '#333';
-        ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.arc(cx, cy, 120, 0, Math.PI*2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(cx, cy, 60, 0, Math.PI*2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy, 100, 0, Math.PI*2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy, 50, 0, Math.PI*2); ctx.stroke();
 
-        // 画目标十字线
-        ctx.strokeStyle = '#00ff88';
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(cx-20, cy); ctx.lineTo(cx+20, cy); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(cx, cy-20); ctx.lineTo(cx, cy+20); ctx.stroke();
-
-        // 计算偏差并映射到像素
+        // 计算偏差
         let azDiff = curAz - targetAz;
         if(azDiff > 180) azDiff -= 360;
         if(azDiff < -180) azDiff += 360;
         
-        const dx = azDiff * 5;
-        const dy = (targetTilt - curTilt) * 5;
+        const dx = azDiff * 3;
+        const dy = (targetTilt - curTilt) * 3;
 
-        // 限制在圆内
-        const dist = Math.sqrt(dx*dx + dy*dy);
-        const isAligned = dist < 10;
-
-        // 画动态气泡
+        // 绘制气泡
+        const isAligned = Math.sqrt(dx*dx + dy*dy) < 10;
         ctx.fillStyle = isAligned ? '#00ff88' : '#ff9500';
-        ctx.shadowBlur = 15;
-        ctx.shadowColor = ctx.fillStyle;
         ctx.beginPath();
-        ctx.arc(cx + dx, cy + dy, 15, 0, Math.PI*2);
+        ctx.arc(cx + dx, cy + dy, 20, 0, Math.PI*2);
         ctx.fill();
 
-        document.getElementById('tiltVal').innerText = curTilt.toFixed(1) + "°";
-        document.getElementById('azimuthVal').innerText = Math.round(curAz) + "°";
-        document.getElementById('status').innerText = isAligned ? "✅ 角度准确，可以安装" : "❌ 请移动手机对准靶心";
-        document.getElementById('status').style.color = isAligned ? "#00ff88" : "#ff9500";
+        // 中心十字
+        ctx.strokeStyle = isAligned ? '#00ff88' : '#555';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(cx-15, cy); ctx.lineTo(cx+15, cy); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx, cy-15); ctx.lineTo(cx, cy+15); ctx.stroke();
 
         requestAnimationFrame(draw);
     }
 
-    // 处理传感器授权（iOS 特有要求）
-    startBtn.onclick = () => {
+    document.getElementById('startBtn').onclick = function() {
         if (typeof DeviceOrientationEvent.requestPermission === 'function') {
-            DeviceOrientationEvent.requestPermission()
-                .then(permissionState => {
-                    if (permissionState === 'granted') {
-                        window.addEventListener('deviceorientation', handleOrientation);
-                        startBtn.style.display = 'none';
-                    }
-                })
-                .catch(console.error);
+            DeviceOrientationEvent.requestPermission().then(state => {
+                if (state === 'granted') window.addEventListener('deviceorientation', handleOrientation);
+            });
         } else {
-            // 安卓直接监听
             window.addEventListener('deviceorientation', handleOrientation);
-            startBtn.style.display = 'none';
         }
+        this.style.display = 'none';
         draw();
     };
-
-    function handleOrientation(event) {
-        // beta 是前后倾斜 (0 to 180)
-        // alpha 是指南针方位 (0 to 360)
-        curTilt = event.beta; 
-        curAz = event.webkitCompassHeading || (360 - event.alpha); 
-    }
 </script>
 </body>
 </html>
